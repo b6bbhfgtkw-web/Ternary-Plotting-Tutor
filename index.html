@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ABC Ternary Plot Tutor</title>
+<style>
+  body { font-family: Arial, sans-serif; margin: 20px; }
+  .container { display: grid; grid-template-columns: 360px 1fr; gap: 20px; align-items: start; }
+  label { display:block; margin-top:8px; }
+  input { width:100%; padding:6px; box-sizing: border-box; }
+  button { margin-top: 10px; padding: 8px 10px; cursor:pointer; }
+  .status { margin-top:10px; }
+  .error { color:#b00020; }
+  .muted { color:#555; }
+
+  svg { border:1px solid #ccc; background:#fff; }
+  .triangle { stroke:#000; stroke-width:2; fill:none; }
+
+  /* Background grid */
+  .grid-light { stroke:#d9d9d9; stroke-width:1; }
+  .grid-heavy { stroke:#9a9a9a; stroke-width:1.6; }
+
+  /* Construction lines */
+  .lineA { stroke:#d7263d; stroke-width:2.2; }
+  .lineB { stroke:#1b998b; stroke-width:2.2; }
+  .lineC { stroke:#2e86ab; stroke-width:2.2; }
+
+  .point { fill:#111; }
+  .labelA { fill:#d7263d; font-weight:bold; }
+  .labelB { fill:#1b998b; font-weight:bold; }
+  .labelC { fill:#2e86ab; font-weight:bold; }
+
+  .instructions { background:#f7f7f7; border-left:4px solid #999; padding:12px; margin-bottom:15px; }
+  .calc { background:#f9f9ff; border:1px solid #ccc; padding:10px; margin-top:10px; font-family: monospace; }
+</style>
+</head>
+<body>
+
+<h1>ABC Ternary Plot Tutor</h1>
+
+<div class="instructions">
+  <strong>How ternary plotting works:</strong>
+  <ol>
+    <li>A ternary diagram shows the relative proportions of three components (A, B, C) that sum to a constant.</li>
+    <li>Each component is plotted using a line drawn <em>parallel to the opposite side</em> of the triangle.</li>
+    <li>The plotted point lies at the intersection of the constant‑A, constant‑B, and constant‑C lines.</li>
+  </ol>
+  <p>
+    This tool draws those construction lines explicitly so you can compare them with the lines you draw by hand.
+  </p>
+</div>
+
+<p class="muted">
+  Background grid: light lines every <strong>2 units</strong>, heavy lines every <strong>10 units</strong>.
+  Construction lines are color‑coded:
+  <span style="color:#d7263d;font-weight:bold;">A</span>,
+  <span style="color:#1b998b;font-weight:bold;">B</span>,
+  <span style="color:#2e86ab;font-weight:bold;">C</span>.
+</p>
+
+<div class="container">
+  <div>
+    <label for="a">A</label>
+    <input id="a" type="number" min="0" step="any" value="33">
+
+    <label for="b">B</label>
+    <input id="b" type="number" min="0" step="any" value="33">
+
+    <label for="c">C</label>
+    <input id="c" type="number" min="0" step="any" value="34">
+
+    <button id="plotBtn">Plot</button>
+    <div id="status" class="status"></div>
+    <div id="calc" class="calc" style="display:none;"></div>
+  </div>
+
+  <svg id="ternary" width="560" height="480" viewBox="0 0 560 480"></svg>
+</div>
+
+<script>
+const svg = document.getElementById('ternary');
+const status = document.getElementById('status');
+const calcBox = document.getElementById('calc');
+
+const W = 560;
+const H = 470;
+const margin = 50;
+
+const VA = { x: W/2, y: margin };
+const VB = { x: margin, y: H-margin };
+const VC = { x: W-margin, y: H-margin };
+
+function svgEl(tag){ return document.createElementNS('http://www.w3.org/2000/svg', tag); }
+
+function addText(txt,x,y,anchor='middle',cls=null){
+  const t = svgEl('text'); t.textContent = txt;
+  t.setAttribute('x', x); t.setAttribute('y', y);
+  t.setAttribute('text-anchor', anchor);
+  if (cls) t.setAttribute('class', cls);
+  svg.appendChild(t);
+}
+
+function addLine(p1,p2,cls){
+  const l = svgEl('line');
+  l.setAttribute('x1', p1.x); l.setAttribute('y1', p1.y);
+  l.setAttribute('x2', p2.x); l.setAttribute('y2', p2.y);
+  if (cls) l.setAttribute('class', cls);
+  svg.appendChild(l);
+}
+
+function addCircle(x,y,r,cls){
+  const c = svgEl('circle'); c.setAttribute('cx', x);
+  c.setAttribute('cy', y); c.setAttribute('r', r);
+  if (cls) c.setAttribute('class', cls);
+  svg.appendChild(c);
+}
+
+function baryToXY(a,b,c){
+  const s = a+b+c;
+  return {
+    x:(a/s)*VA.x + (b/s)*VB.x + (c/s)*VC.x,
+    y:(a/s)*VA.y + (b/s)*VB.y + (c/s)*VC.y
+  };
+}
+
+function endpointsForConstant(comp, t){
+  const u = 100 - t;
+  if (comp === 'A') return [baryToXY(t,u,0), baryToXY(t,0,u)];
+  if (comp === 'B') return [baryToXY(u,t,0), baryToXY(0,t,u)];
+  return [baryToXY(u,0,t), baryToXY(0,u,t)];
+}
+
+function drawBase(){
+  svg.innerHTML = '';
+  for (let t=2; t<100; t+=2){
+    const cls = (t % 10 === 0) ? 'grid-heavy' : 'grid-light';
+    ['A','B','C'].forEach(c => {
+      const [p1,p2] = endpointsForConstant(c, t);
+      addLine(p1,p2,cls);
+    });
+  }
+  const tri = svgEl('polygon');
+  tri.setAttribute('points', `${VA.x},${VA.y} ${VB.x},${VB.y} ${VC.x},${VC.y}`);
+  tri.setAttribute('class','triangle'); svg.appendChild(tri);
+  addText('A', VA.x, VA.y-12);
+  addText('B', VB.x-10, VB.y+18,'end');
+  addText('C', VC.x+10, VC.y+18,'start');
+}
+
+function plot(){
+  const a = parseFloat(aInput.value);
+  const b = parseFloat(bInput.value);
+  const c = parseFloat(cInput.value);
+
+  if ([a,b,c].some(v => isNaN(v) || v < 0)){
+    status.innerHTML='<span class="error">Values must be non‑negative.</span>';
+    calcBox.style.display='none'; drawBase(); return;
+  }
+  const s = a+b+c;
+  if (s === 0){ status.innerHTML='<span class="error">Sum must be > 0.</span>'; calcBox.style.display='none'; drawBase(); return; }
+
+  drawBase();
+
+  const aPct = a/s*100, bPct = b/s*100, cPct = c/s*100;
+  const P = baryToXY(a,b,c);
+
+  const [a1,a2] = endpointsForConstant('A', aPct); addLine(a1,a2,'lineA');
+  const [b1,b2] = endpointsForConstant('B', bPct); addLine(b1,b2,'lineB');
+  const [c1,c2] = endpointsForConstant('C', cPct); addLine(c1,c2,'lineC');
+
+  addCircle(P.x,P.y,5,'point');
+
+  addText(`A=${aPct.toFixed(1)}%`, P.x+10, P.y-18,'start','labelA');
+  addText(`B=${bPct.toFixed(1)}%`, P.x+10, P.y-4,'start','labelB');
+  addText(`C=${cPct.toFixed(1)}%`, P.x+10, P.y+10,'start','labelC');
+
+  status.innerHTML = `Normalized values shown below.`;
+  calcBox.style.display='block';
+  calcBox.innerHTML =
+`Normalization calculations:\n\n` +
+`A_norm = A / (A+B+C) × 100 = ${a.toFixed(2)} / ${s.toFixed(2)} × 100 = ${aPct.toFixed(2)}%\n` +
+`B_norm = B / (A+B+C) × 100 = ${b.toFixed(2)} / ${s.toFixed(2)} × 100 = ${bPct.toFixed(2)}%\n` +
+`C_norm = C / (A+B+C) × 100 = ${c.toFixed(2)} / ${s.toFixed(2)} × 100 = ${cPct.toFixed(2)}%`;
+}
+
+const aInput=document.getElementById('a');
+const bInput=document.getElementById('b');
+const cInput=document.getElementById('c');
+
+document.getElementById('plotBtn').addEventListener('click', plot);
+
+drawBase();
+</script>
+
+</body>
+</html>
